@@ -432,6 +432,23 @@ VOID AacClose(APTR dec)
 }
 
 #ifdef __amigaos__
+/* libnix's maths reach the ROM's IEEE libraries through bases only a
+ * program's start-up opens, so a library opens them itself, or the first
+ * call jumps through an empty base (#80000003 on Brian's 68060, 31 Dec
+ * 2026): the FPU build's pow() calls mathieeedoubtrans.library on some
+ * paths (IEEEDPPow); the fixed-point build's few doubles (the MDCT of an
+ * unusual frame length, SBR's limiter tables: HE-AAC) are
+ * mathieeedoubbas.library's */
+#ifndef FIXED_POINT
+extern struct Library *MathIeeeDoubTransBase;
+#define MATH_BASE MathIeeeDoubTransBase
+#define MATH_NAME "mathieeedoubtrans.library"
+#else
+extern struct Library *MathIeeeDoubBasBase;
+#define MATH_BASE MathIeeeDoubBasBase
+#define MATH_NAME "mathieeedoubbas.library"
+#endif
+
 int __UserLibInit(struct Library *lib)
 {
     (void)lib;
@@ -439,11 +456,19 @@ int __UserLibInit(struct Library *lib)
     InitSemaphore(&lock);
     if (!(DOSBase = (struct DosLibrary *)OpenLibrary((CONST_STRPTR)"dos.library", 37)))
         return 1;
+    if (!(MATH_BASE = OpenLibrary((CONST_STRPTR)MATH_NAME, 37))) {
+        CloseLibrary((struct Library *)DOSBase);
+        DOSBase = NULL;
+        return 1;
+    }
     return 0;
 }
 
 void __UserLibCleanup(void)
 {
+    if (MATH_BASE)
+        CloseLibrary(MATH_BASE);
+    MATH_BASE = NULL;
     if (DOSBase)
         CloseLibrary((struct Library *)DOSBase);
     DOSBase = NULL;
