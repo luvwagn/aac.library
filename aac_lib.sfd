@@ -1,0 +1,16 @@
+==id $Id: aac_lib.sfd,v 1.0 2026/12/30 $
+* ambaac.library's functions (and ambaacfpu.library's, the same): AAC
+* decoded by the 680x0 to 16-bit PCM. The structures and constants are in
+* <libraries/ambaac.h>. This file and the headers made from it: (c) 2026
+* Brian King, MIT. The library itself is GPL-3.0-or-later (FAAD2 inside).
+==base _AacBase
+==basetype struct Library *
+==libname ambaac.library
+==bias 30
+==public
+==include <libraries/ambaac.h>
+APTR AacOpen(STRPTR name, struct Hook * hook, APTR handle, ULONG flags, struct AacStreamInfo * info) (a0,a1,a2,d0,a3)
+LONG AacRead(APTR dec, WORD * buffer, LONG frames) (a0,a1,d0)
+LONG AacSeek(APTR dec, ULONG ms) (a0,d0)
+VOID AacClose(APTR dec) (a0)
+==end

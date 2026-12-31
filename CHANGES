@@ -1,0 +1,9 @@
+ambaac.library (and ambaacfpu.library)
+
+1.0 (30.12.2026)
+  First version: AAC-LC and HE-AAC (v1, v2) from MP4/M4A or ADTS, by
+  FAAD2 2.11.2: ambaac.library its fixed point (68020 and up),
+  ambaacfpu.library its floating point (68040/68060 with an FPU).
+  AacOpen (a file, or a hook), AacRead, AacSeek, AacClose. Made for
+  Ambiance, which uses it where the 680x0 keeps up and no ZZ9000 decodes
+  AAC on its ARM.

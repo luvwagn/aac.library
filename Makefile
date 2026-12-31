@@ -1,0 +1,161 @@
+# ambaac.library: AAC (AAC-LC, HE-AAC v1 and v2) in MP4/M4A or ADTS
+# decoded by the 680x0 itself to 16-bit PCM, through FAAD2 2.11.2
+# (third_party/faad2, GPL-2.0-or-later, unchanged). GPL-3.0-or-later,
+# (c) 2026 Brian King; the interface (include/, aac_lib.sfd) is MIT.
+#
+#   make            build/ambaac.library (68020 and up, no FPU: FAAD2's
+#                   fixed point, each multiply one MULS.L 32 x 32 -> 64)
+#                   and build/ambaacfpu.library (a 68040 or 68060 with its
+#                   FPU, or an emulator's: FAAD2's floating point)
+#   make lha        build/ambaac.lha: both libraries, the interface, this
+#                   project's readme, LICENSE and FAAD2's COPYING
+#   make test       the fixtures decoded on this computer (the floating-
+#                   point build bit for bit as the faad program decodes
+#                   MP4; the fixed point within 2 steps, 75 dB or more) and
+#                   through ambaac.library under vamos: the same samples
+#                   (CRCs) as the host's fixed-point build
+#
+# The track reader (src/aac.c, mp4.c, io.c, io.h, mp4.h, track.h) is
+# ambaudio's (github.com/luvwagn/aarambaudio, 7bc24c5), its AAR file calls
+# answered by src/ambaac.c; aac.c's one change: the SBR-core switch.
+#
+# Needs AmigaPorts' m68k-amigaos-gcc 16.2 with libnix (-noixemul), a C
+# compiler for this computer, and for the tests amitools' vamos, ffmpeg
+# (tools/mkfixtures.sh, already run: tests/fixtures) and faad.
+
+CC      = m68k-amigaos-gcc
+STRIP   = m68k-amigaos-strip
+HOSTCC ?= cc
+PYTHON ?= python3
+FAAD    = third_party/faad2
+FAAD_SRC = $(sort $(wildcard $(FAAD)/libfaad/*.c))
+SRC     = src/ambaac.c src/aac.c src/mp4.c src/io.c $(FAAD_SRC)
+HDR     = $(wildcard src/*.h src/port/*.h src/port/aar/*.h include/*/*.h $(FAAD)/libfaad/*.h $(FAAD)/libfaad/codebook/*.h $(FAAD)/include/*.h)
+LIBDATE = 1.0 (30.12.2026) FAAD2 2.11.2
+# FAAD2's own build defines these (its CMakeLists.txt)
+FAAD_DEFS = -DHAVE_INTTYPES_H=1 -DHAVE_MEMCPY=1 -DHAVE_STRING_H=1 -DHAVE_STRINGS_H=1 \
+	-DHAVE_SYS_TYPES_H=1 -DHAVE_LRINTF=1 -DAPPLY_DRC '-DPACKAGE_VERSION="2.11.2"'
+FLAGS   = $(FAAD_DEFS) -Isrc -Isrc/port -Iinclude -I$(FAAD)/include -I$(FAAD)/libfaad
+
+ifeq ($(VARIANT),fpu)
+LIBNAME = ambaacfpu.library
+LIBID   = $(LIBNAME) $(LIBDATE), 68040/68060 with an FPU
+OBJ     = build/fpu
+CPU     = -m68040 -m68881
+NUM     =
+else
+LIBNAME = ambaac.library
+LIBID   = $(LIBNAME) $(LIBDATE), 68020+
+OBJ     = build/68k
+CPU     = -m68020
+NUM     = -DFIXED_POINT
+endif
+AS      = m68k-amigaos-as $(filter-out -m68881,$(CPU))
+LIB     = build/$(LIBNAME)
+LIBCC   = $(CC) -O2 $(CPU) -noixemul -nostartfiles -fomit-frame-pointer -fno-strict-aliasing
+
+.PHONY: all test lha clean FORCE
+
+ifeq ($(VARIANT),fpu)
+all: $(LIB)
+else
+all: $(LIB) build/ambaacfpu.library
+build/ambaacfpu.library: FORCE
+	@$(MAKE) --no-print-directory VARIANT=fpu $@
+endif
+
+# FAAD2's own quietly, its asserts out (NDEBUG), and ps_dec.c's one
+# fprintf to stderr (a should-not-happen note) a stub: no stdio in the
+# library (libnix's would want a C start-up)
+$(OBJ)/third_party/%.o: UPSTREAM = -w -DNDEBUG
+$(OBJ)/$(FAAD)/libfaad/ps_dec.o: UPSTREAM = -w -DNDEBUG -Dfprintf=aac_nofprintf -Dstderr=0
+$(OBJ)/%.o: %.c $(HDR) Makefile
+	@mkdir -p $(dir $@)
+	@echo "  CC    $<"
+	@$(LIBCC) -Wall $(NUM) $(FLAGS) '-DAAC_LIBNAME="$(LIBNAME)"' '-DAAC_LIBID="$(LIBID)"' $(UPSTREAM) -c -o $@ $<
+$(OBJ)/stack.o: src/stack.s
+	@mkdir -p $(OBJ)
+	@echo "  AS    $<"
+	@$(AS) -o $@ $<
+
+# Its Resident's version from src/ambaac.c's LibVersion, so the two cannot
+# differ (ramlib turns a library away whose Resident is older than asked)
+LIBVER = $(shell sed -n 's/^const UWORD LibVersion = \([0-9]*\);.*/\1/p' src/ambaac.c)
+$(OBJ)/libinit.o: src/libinit.c src/libinit.h src/ambaac.c Makefile
+	@mkdir -p $(OBJ)
+	@echo "  CC    $<"
+	@$(CC) -O2 $(CPU) -noixemul -nostartfiles -fomit-frame-pointer -Wall -Wno-array-bounds \
+		-Isrc -DLIB_RT_VERSION=$(LIBVER) -c -o $@ $<
+
+$(LIB): $(OBJ)/libinit.o $(patsubst %.c,$(OBJ)/%.o,$(SRC)) $(OBJ)/stack.o
+	@echo "  LD    $@"
+	@$(LIBCC) -o $@.dbg $^ -lm -lamiga
+	@$(STRIP) -o $@ $@.dbg
+
+# ---- the tests
+FIX     = $(sort $(wildcard tests/fixtures/*.m4a tests/fixtures/*.aac))
+HOSTSRC = tests/aac_test.c $(SRC)
+build/host/aac_test: $(HOSTSRC) $(HDR)
+	@mkdir -p build/host
+	@echo "  CC    $@"
+	@$(HOSTCC) -O2 -w $(FLAGS) -Itests/host -o $@ $(HOSTSRC) -lm
+build/hostfix/aac_test: $(HOSTSRC) $(HDR)
+	@mkdir -p build/hostfix
+	@echo "  CC    $@"
+	@$(HOSTCC) -O2 -w -DFIXED_POINT $(FLAGS) -Itests/host -o $@ $(HOSTSRC) -lm
+$(OBJ)/aac_test: tests/aac_test.c include/libraries/ambaac.h include/inline/ambaac.h $(LIB)
+	@mkdir -p $(OBJ)/prog/Libs
+	@echo "  CC    $@"
+	@$(CC) -O2 $(CPU) -noixemul -Wall -Iinclude '-DAAC_TEST_LIB="$(LIBNAME)"' -o $@ tests/aac_test.c
+	@cp $(LIB) $(OBJ)/prog/Libs/
+	@cp $@ $(OBJ)/prog/
+
+ifneq ($(VARIANT),fpu)
+test: build/host/aac_test build/hostfix/aac_test $(OBJ)/aac_test $(LIB) $(FIX)
+	@$(PYTHON) -c "import sys; d=open('$(LIB)','rb').read(); i=d.find(bytes([0x4a,0xfc])); \
+		sys.exit(0 if i >= 0 and d[i+11] == $(LIBVER) else 'its Resident says version %d, not $(LIBVER)' % d[i+11])" \
+		&& echo "  CHECK the library's Resident: version $(LIBVER), as LibVersion"
+	@mkdir -p build/cmp
+	@cd tests/fixtures && for f in $(filter %.m4a,$(notdir $(FIX))); do \
+		faad -q -d -o ../../build/cmp/$$f.wav $$f > /dev/null 2>&1; \
+		../../build/host/aac_test -w ../../build/cmp/$$f.flt $$f > /dev/null; \
+		../../build/hostfix/aac_test -w ../../build/cmp/$$f.fix $$f > /dev/null; \
+		$(PYTHON) ../../tools/cmpraw.py ../../build/cmp/$$f.flt ../../build/cmp/$$f.wav 0 > /dev/null \
+		|| { echo "$$f: the floating-point build differs from faad"; exit 1; }; \
+		$(PYTHON) ../../tools/cmpraw.py ../../build/cmp/$$f.fix ../../build/cmp/$$f.wav 2 75 > /dev/null \
+		|| { echo "$$f: the fixed-point build is further off: \
+		$$($(PYTHON) ../../tools/cmpraw.py ../../build/cmp/$$f.fix ../../build/cmp/$$f.wav 2 75)"; exit 1; }; done
+	@echo "  CHECK AAC in MP4 (host): floating point as faad, bit for bit; fixed point within 2 steps"
+	@cd tests/fixtures && ../../build/hostfix/aac_test $(notdir $(FIX)) > ../../build/hostfix/crc.txt \
+		&& ../../build/hostfix/aac_test -m -k -s 2000 lc44s.m4a lc48s.aac mc51.m4a >> ../../build/hostfix/crc.txt
+	@cp $(FIX) $(OBJ)/prog/
+	@rm -rf $(OBJ)/vols; cd $(OBJ)/prog && vamos -C 68020 -m 8192 -s 8 --vols-base-dir $(abspath $(OBJ)/vols) \
+		-V prog:$(abspath $(OBJ)/prog) -- prog:aac_test $(notdir $(FIX)) > ../out.txt 2> ../err.txt \
+		&& vamos -C 68020 -m 8192 -s 8 --vols-base-dir $(abspath $(OBJ)/vols) \
+		-V prog:$(abspath $(OBJ)/prog) -- prog:aac_test -m -k -s 2000 lc44s.m4a lc48s.aac mc51.m4a >> ../out.txt 2>> ../err.txt; \
+		cmp -s ../out.txt ../../hostfix/crc.txt \
+		&& echo "  CHECK the same through $(LIBNAME) on a 68020 (vamos, an 8 KB stack): mono, a hook, a seek" \
+		|| { diff ../out.txt ../../hostfix/crc.txt | head; tail -5 ../err.txt; exit 1; }
+endif
+
+# ---- the archive (its source: github.com/luvwagn/aac.library)
+LHA_DIR = build/lha/ambaac
+lha: build/ambaac.lha
+build/ambaac.lha: $(LIB) build/ambaacfpu.library include/libraries/ambaac.h include/clib/ambaac_protos.h \
+                  include/inline/ambaac.h include/proto/ambaac.h aac_lib.sfd ambaac.readme CHANGES LICENSE
+	@echo "  LHA   $@"
+	@rm -rf build/lha $@
+	@mkdir -p $(LHA_DIR)/Libs $(LHA_DIR)/Include/libraries $(LHA_DIR)/Include/clib \
+		$(LHA_DIR)/Include/inline $(LHA_DIR)/Include/proto
+	@cp $(LIB) build/ambaacfpu.library $(LHA_DIR)/Libs/
+	@cp include/libraries/ambaac.h $(LHA_DIR)/Include/libraries/
+	@cp include/clib/ambaac_protos.h $(LHA_DIR)/Include/clib/
+	@cp include/inline/ambaac.h $(LHA_DIR)/Include/inline/
+	@cp include/proto/ambaac.h $(LHA_DIR)/Include/proto/
+	@cp aac_lib.sfd $(LHA_DIR)/Include/
+	@cp ambaac.readme CHANGES LICENSE $(LHA_DIR)/
+	@cp $(FAAD)/COPYING $(LHA_DIR)/COPYING-FAAD2
+	@cd build/lha && lha aqo5 ../ambaac.lha ambaac
+
+clean:
+	rm -rf build
