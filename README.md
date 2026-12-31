@@ -44,3 +44,16 @@ build on a 68k.
 
 The library is GPL-3.0-or-later (LICENSE), (c) 2026 Brian King; the
 interface (`include/`, `aac_lib.sfd`) is MIT.
+
+## Releasing
+
+1. Set `Version:` in `ambaac.readme`, `LibVersion` in `src/ambaac.c` and
+   `LIBDATE` in the `Makefile` to the new version, with a `CHANGES` entry.
+2. Actions > **aac.library Draft Release** > Run workflow, with the tag
+   (`v` and the version, e.g. `v1.0`). It builds, tests, makes
+   `ambaac.lha`, checks Aminet's readme, and makes a draft release.
+3. Publish the draft (not as a pre-release). **Publish Aminet release**
+   then uploads `ambaac.lha` and its readme to Aminet's `util/libs`. It
+   needs the repository secret `AMINET_EMAIL` (the uploader's address; it
+   is put in the readme's `Uploader:` line at upload only, never kept
+   here). It can also be run by hand with a released tag, to retry.
