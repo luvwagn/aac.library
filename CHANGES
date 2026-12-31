@@ -6,4 +6,5 @@ ambaac.library (and ambaacfpu.library)
   ambaacfpu.library its floating point (68040/68060 with an FPU).
   AacOpen (a file, or a hook), AacRead, AacSeek, AacClose. Made for
   Ambiance, which uses it where the 680x0 keeps up and no ZZ9000 decodes
-  AAC on its ARM.
+  AAC on its ARM. Each library opens the IEEE maths library its maths
+  call through (on a real 68060 the FPU build crashed without it).

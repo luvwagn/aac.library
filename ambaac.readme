@@ -1,10 +1,12 @@
-Short:        AAC decoded by the 680x0 (FAAD2), a library
-Author:       Brian King
+Short:        AAC audio decoder library (FAAD2)
+Author:       Brian King; FAAD2 by M. Bakker, Nero AG et al.
 Uploader:     Brian King
 Type:         util/libs
 Version:      1.0
 Architecture: m68k-amigaos >= 3.0.0
+Distribution: Aminet
 Requires:     68020+ (ambaacfpu.library: 68040 or 68060 with its FPU)
+Replaces:     -
 
 ambaac.library decodes AAC (AAC-LC, HE-AAC v1 and v2) from MP4/M4A files
 or ADTS streams to 16-bit PCM on the 680x0 itself, through FAAD2 2.11.2.

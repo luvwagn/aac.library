@@ -54,7 +54,7 @@ AS      = m68k-amigaos-as $(filter-out -m68881,$(CPU))
 LIB     = build/$(LIBNAME)
 LIBCC   = $(CC) -O2 $(CPU) -noixemul -nostartfiles -fomit-frame-pointer -fno-strict-aliasing
 
-.PHONY: all test lha clean FORCE
+.PHONY: all test lha aminet-check clean FORCE
 
 ifeq ($(VARIANT),fpu)
 all: $(LIB)
@@ -156,6 +156,27 @@ build/ambaac.lha: $(LIB) build/ambaacfpu.library include/libraries/ambaac.h incl
 	@cp ambaac.readme CHANGES LICENSE $(LHA_DIR)/
 	@cp $(FAAD)/COPYING $(LHA_DIR)/COPYING-FAAD2
 	@cd build/lha && lha aqo5 ../ambaac.lha ambaac
+
+# ---- Aminet's readme checked as the upload will check it (the release
+# workflows run it): plain ASCII, lines of 78 or fewer, its Version: and
+# the library's VERSION's, through sidick/aminet-release-action's own
+# readme validator (cloned at the workflow's version)
+VERSION ?= $(shell sed -n 's/^Version: *//p' ambaac.readme)
+AMINET_ACTION_REF  = v1
+AMINET_ACTION      = build/aminet-release-action
+$(AMINET_ACTION)/action/readme_validator.py:
+	@rm -rf $(AMINET_ACTION)
+	@git -c advice.detachedHead=false clone -q --depth 1 --branch $(AMINET_ACTION_REF) \
+		https://github.com/sidick/aminet-release-action.git $(AMINET_ACTION)
+aminet-check: $(LIB) build/ambaacfpu.library ambaac.readme tools/aminet_readme.py tools/aminet_check.py \
+              $(AMINET_ACTION)/action/readme_validator.py
+	@grep -q "ambaac.library $(VERSION) " $(LIB) \
+		|| { echo "::error::$(LIB)'s version string is not $(VERSION)"; exit 1; }
+	@grep -q "ambaacfpu.library $(VERSION) " build/ambaacfpu.library \
+		|| { echo "::error::build/ambaacfpu.library's version string is not $(VERSION)"; exit 1; }
+	@mkdir -p build/aminet
+	@$(PYTHON) tools/aminet_readme.py $(VERSION) ambaac.readme build/aminet/ambaac.readme
+	@$(PYTHON) tools/aminet_check.py $(AMINET_ACTION) build/aminet/ambaac.readme util/libs ambaac.lha
 
 clean:
 	rm -rf build
