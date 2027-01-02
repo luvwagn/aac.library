@@ -142,17 +142,20 @@ test: build/host/aac_test build/hostfix/aac_test $(OBJ)/aac_test $(LIB) $(FIX)
 		sys.exit(0 if i >= 0 and d[i+11] == $(LIBVER) else 'its Resident says version %d, not $(LIBVER)' % d[i+11])" \
 		&& echo "  CHECK the library's Resident: version $(LIBVER), as LibVersion"
 	@mkdir -p build/cmp
-	@cd tests/fixtures && for f in $(filter %.m4a,$(notdir $(FIX))); do \
+	@cd tests/fixtures && for f in $(notdir $(FIX)); do \
 		faad -q -d -o ../../build/cmp/$$f.wav $$f > /dev/null 2>&1; \
 		../../build/host/aac_test -w ../../build/cmp/$$f.flt $$f > /dev/null; \
 		../../build/hostfix/aac_test -w ../../build/cmp/$$f.fix $$f > /dev/null; \
-		if [ $$f != mc51.m4a ]; then $(PYTHON) ../../tools/cmpraw.py ../../build/cmp/$$f.flt ../../build/cmp/$$f.wav 1 100 > /dev/null \
+		case $$f in *.aac) off=1024 ;; *) off=0 ;; esac; \
+		lim="1 100 $$off"; [ $$f = lc44s.aac ] && lim="32767 30 $$off"; \
+		if [ $$f != mc51.m4a ]; then $(PYTHON) ../../tools/cmpraw.py ../../build/cmp/$$f.flt ../../build/cmp/$$f.wav $$lim > /dev/null \
 		|| { echo "$$f: libfaad3 is further from faad: \
-		$$($(PYTHON) ../../tools/cmpraw.py ../../build/cmp/$$f.flt ../../build/cmp/$$f.wav 1 100)"; exit 1; }; fi; \
-		$(PYTHON) ../../tools/cmpraw.py ../../build/cmp/$$f.fix ../../build/cmp/$$f.wav 2 75 > /dev/null \
+		$$($(PYTHON) ../../tools/cmpraw.py ../../build/cmp/$$f.flt ../../build/cmp/$$f.wav $$lim)"; exit 1; }; fi; \
+		fl="2 75 $$off"; [ $$f = lc44s.aac ] && fl="1000 25 $$off"; \
+		$(PYTHON) ../../tools/cmpraw.py ../../build/cmp/$$f.fix ../../build/cmp/$$f.wav $$fl > /dev/null \
 		|| { echo "$$f: the fixed-point build is further off: \
-		$$($(PYTHON) ../../tools/cmpraw.py ../../build/cmp/$$f.fix ../../build/cmp/$$f.wav 2 75)"; exit 1; }; done
-	@echo "  CHECK AAC in MP4 (host): libfaad3 within 1 step of faad (100 dB; 5.1's downmix is libfaad3's own), FAAD2's fixed point within 2"
+		$$($(PYTHON) ../../tools/cmpraw.py ../../build/cmp/$$f.fix ../../build/cmp/$$f.wav $$fl)"; exit 1; }; done
+	@echo "  CHECK AAC in MP4 and ADTS (host): libfaad3 within 1 step of faad (100 dB; ADTS 1024 frames behind it, as FAAD2 was; with PNS 30 dB; 5.1's downmix is its own), FAAD2's fixed point within 2"
 	@cd tests/fixtures && ../../build/hostfix/aac_test $(notdir $(FIX)) > ../../build/hostfix/crc.txt \
 		&& ../../build/hostfix/aac_test -m -k -s 2000 lc44s.m4a lc48s.aac mc51.m4a >> ../../build/hostfix/crc.txt
 	@cp $(FIX) $(OBJ)/prog/

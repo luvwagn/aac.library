@@ -1,8 +1,8 @@
 /*
- * ambaacfpu.library: the part of FAAD2's NeAACDec* interface that aac.c
- * uses, over libfaad3 (FAAC's decoder, third_party/faac, unchanged), which
- * is faster on a 68040/68060 (on Brian's 68060 at 100 MHz, 44.1 kHz stereo
- * in 9.2 s for 30 s of sound against FAAD2's 10.8).
+ * ambaudio (and aac.library's ambaacfpu.library, the same file): the part
+ * of FAAD2's NeAACDec* interface that aac.c uses, over libfaad3 (FAAC's
+ * decoder, third_party/faac, unchanged). The ZZ9000's ARM and the 68060
+ * thus decode AAC with the same code.
  *
  * As FAAD2 did:
  * - the first frame after Init gives no samples (FAAD2's output lagged a
