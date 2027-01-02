@@ -13,7 +13,7 @@ or ADTS streams to 16-bit PCM on the 680x0 itself, through FAAD2 2.11.2
 (ambaac.library) and libfaad3, FAAC's decoder (ambaacfpu.library).
 It is made for fast 68k systems (an emulator's JIT, a PiStorm); a 68060
 at 100 MHz decodes 44.1 kHz stereo at about 3.3 times real time, and
-HE-AAC at about 1.1.
+HE-AAC at about 1.2.
 
   Libs/ambaac.library     FAAD2's fixed point: 68020 and up, no FPU
   Libs/ambaacfpu.library  libfaad3, floating point: a 68040 or 68060's FPU

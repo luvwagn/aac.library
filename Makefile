@@ -1,25 +1,27 @@
 # ambaac.library: AAC (AAC-LC, HE-AAC v1 and v2) in MP4/M4A or ADTS
 # decoded by the 680x0 itself to 16-bit PCM: ambaac.library through FAAD2
-# 2.11.2's fixed point (third_party/faad2, GPL-2.0-or-later, with speed
-# changes: CHANGES, README.md), ambaacfpu.library through libfaad3, FAAC's
-# decoder (third_party/faad3, LGPL-2.1-or-later). GPL-3.0-or-later,
+# 2.11.2's fixed point (third_party/faad2, GPL-2.0-or-later),
+# ambaacfpu.library through libfaad3, FAAC's decoder (third_party/faac,
+# LGPL-2.1-or-later). Both are git submodules, unchanged: clone with
+# --recursive, or run git submodule update --init. GPL-3.0-or-later,
 # (c) 2026 Brian King; the interface (include/, aac_lib.sfd) is MIT.
 #
 #   make            build/ambaac.library (68020 and up, no FPU: FAAD2's
 #                   fixed point, each multiply one MULS.L 32 x 32 -> 64)
 #                   and build/ambaacfpu.library (a 68040 or 68060 with its
-#                   FPU, or an emulator's: FAAD2's floating point)
+#                   FPU, or an emulator's: libfaad3, floating point)
 #   make lha        build/ambaac.lha: both libraries, the interface, this
-#                   project's readme, LICENSE and FAAD2's COPYING
-#   make test       the fixtures decoded on this computer (the floating-
-#                   point build bit for bit as the faad program decodes
-#                   MP4; the fixed point within 2 steps, 75 dB or more) and
+#                   project's readme, LICENSE, FAAD2's and libfaad3's COPYING
+#   make test       the fixtures decoded on this computer (libfaad3 within
+#                   1 step of the faad program, 100 dB; FAAD2's fixed point
+#                   within 2 steps, 75 dB or more) and
 #                   through ambaac.library under vamos: the same samples
 #                   (CRCs) as the host's fixed-point build
 #
 # The track reader (src/aac.c, mp4.c, io.c, io.h, mp4.h, track.h) is
 # ambaudio's (github.com/luvwagn/aarambaudio, 7bc24c5), its AAR file calls
-# answered by src/ambaac.c; aac.c's one change: the SBR-core switch.
+# answered by src/ambaac.c; aac.c's changes: the SBR-core switch, and
+# track_decode hands back the PCM buffer after decode_frame (which may grow it).
 #
 # Needs AmigaPorts' m68k-amigaos-gcc 16.2 with libnix (-noixemul), a C
 # compiler for this computer, and for the tests amitools' vamos, ffmpeg
@@ -32,10 +34,10 @@ PYTHON ?= python3
 FAAD    = third_party/faad2
 FAAD_SRC = $(sort $(wildcard $(FAAD)/libfaad/*.c))
 # ambaacfpu.library decodes through libfaad3 (FAAC's decoder, LGPL-2.1,
-# third_party/faad3: AAC-LC, HE-AAC v1/v2; no USAC, DAB) behind
+# third_party/faac: AAC-LC, HE-AAC v1/v2; no USAC, DAB) behind
 # src/faad3_neaac.c, FAAD2's interface for aac.c; ambaac.library keeps
 # FAAD2's fixed point (libfaad3 has none)
-FAAD3   = third_party/faad3
+FAAD3   = third_party/faac
 FAAD3_SRC = $(addprefix $(FAAD3)/libfaad/,decoder.c bits.c asc.c huffman.c syntax.c dequant.c \
 	stereo.c tns.c imdct.c coupling.c sbr.c ps.c sbr_dec_tables.c) \
 	$(addprefix $(FAAD3)/common/,fft.c sfb_tables.c sbr_tables.c)
@@ -45,6 +47,11 @@ SRC3    = src/ambaac.c src/aac.c src/mp4.c src/io.c src/faad3_neaac.c $(FAAD3_SR
 HDR     = $(wildcard src/*.h src/port/*.h src/port/aar/*.h include/*/*.h $(FAAD)/libfaad/*.h $(FAAD)/libfaad/codebook/*.h $(FAAD)/include/*.h \
 	$(FAAD3)/libfaad/*.h $(FAAD3)/common/*.h $(FAAD3)/include/*.h)
 LIBDATE = 1.0 (30.12.2026)
+ifeq ($(filter clean,$(MAKECMDGOALS)),)
+ifeq ($(wildcard $(FAAD)/libfaad/decoder.c $(FAAD3)/libfaad/decoder.c),)
+$(error third_party/faad2 and third_party/faac are empty: run git submodule update --init)
+endif
+endif
 # FAAD2's own build defines these (its CMakeLists.txt)
 FAAD_DEFS = -DHAVE_INTTYPES_H=1 -DHAVE_MEMCPY=1 -DHAVE_STRING_H=1 -DHAVE_STRINGS_H=1 \
 	-DHAVE_SYS_TYPES_H=1 -DHAVE_LRINTF=1 -DAPPLY_DRC '-DPACKAGE_VERSION="2.11.2"'

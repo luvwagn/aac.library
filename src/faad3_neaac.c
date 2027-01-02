@@ -1,15 +1,17 @@
 /*
  * ambaacfpu.library: the part of FAAD2's NeAACDec* interface that aac.c
- * uses, over libfaad3 (FAAC's decoder, third_party/faad3), which is faster
- * on a 68040/68060 (on Brian's 68060 at 100 MHz, 44.1 kHz stereo in 9.0 s
- * for 30 s of sound against FAAD2's 11.5). aac.c is unchanged.
+ * uses, over libfaad3 (FAAC's decoder, third_party/faac, unchanged), which
+ * is faster on a 68040/68060 (on Brian's 68060 at 100 MHz, 44.1 kHz stereo
+ * in 9.2 s for 30 s of sound against FAAD2's 10.8).
  *
  * As FAAD2 did:
  * - the first frame after Init gives no samples (FAAD2's output lagged a
  *   frame), so positions and seeks land where they did;
- * - downMatrix makes more than two channels two;
- * - dontUpSampleImplicitSBR gives HE-AAC at its core rate.
- * Unlike FAAD2, mono comes as one channel (aac.c makes it stereo).
+ * - downMatrix makes more than two channels two.
+ * Unlike FAAD2, mono comes as one channel (aac.c makes it stereo), and
+ * dontUpSampleImplicitSBR is not followed: libfaad3 has no switch for it,
+ * and its core rate would only halve the output, as it runs the whole SBR
+ * either way (on the 68060, 25.0 s against 25.5 for 30 s of HE-AAC).
  *
  * SPDX-License-Identifier: MIT
  * Copyright (c) 2027 Brian King
@@ -73,8 +75,6 @@ static int start(A3 *a, const unsigned char *asc, unsigned long asc_len)
     fc.downmix_mode = a->cfg.downMatrix ? FAAD_DOWNMIX_STEREO : FAAD_DOWNMIX_NONE;
     if (faad_decoder_open(&fc, asc, (uint32_t)asc_len, &a->d) != FAAD_OK)
         return -1;
-    if (a->cfg.dontUpSampleImplicitSBR)
-        faad_decoder_set_core_rate(a->d, 1);
     memset(&si, 0, sizeof(si));
     si.struct_size = sizeof(si);
     if (faad_decoder_get_info(a->d, &si) != FAAD_OK || !si.max_output_bytes)
