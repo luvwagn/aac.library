@@ -1,5 +1,12 @@
 ambaac.library (and ambaacfpu.library)
 
+Next (not yet released)
+  Faster on a 68040/68060, with the same samples: lrintf as one FMOVE.L,
+  2^(q/4) from a table instead of pow (which the 68040/68060 emulate), and
+  no needless clear of the IMDCT's buffer. On a 68060 at 100 MHz, 44.1 kHz
+  stereo decodes at 1.55 times real time (1.37 before); HE-AAC 6-7%
+  faster.
+
 1.0 (30.12.2026)
   First version: AAC-LC and HE-AAC (v1, v2) from MP4/M4A or ADTS, by
   FAAD2 2.11.2: ambaac.library its fixed point (68020 and up),

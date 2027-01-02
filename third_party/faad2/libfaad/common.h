@@ -382,9 +382,44 @@ typedef float float32_t;
 
 #endif
 
+#if !defined(FIXED_POINT) && defined(__GNUC__) && defined(__m68k__) && defined(__HAVE_68881__)
+/* (Changed for aac.library, 1 Jan 2027: this and faad_pow2_q4 below.)
+ * The 68881/68882, 68040 and 68060 convert a float to an integer in one
+ * FMOVE.L, rounding as the FPCR says (to nearest, unless a program changes
+ * it), which is lrintf's rounding. An AmigaOS libm's lrintf does the same in
+ * integer instructions, and output.c calls it once a sample. */
+static INLINE long faad_lrintf(float f)
+{
+    long i;
+    __asm__ ("fmove.l %1,%0" : "=d" (i) : "f" (f));
+    return i;
+}
+#undef lrintf
+#define lrintf(f) faad_lrintf(f)
+#ifndef HAS_LRINTF
+#define HAS_LRINTF
+#endif
+#endif
+
 #ifndef HAS_LRINTF
 /* standard cast */
 #define lrintf(f) ((long)(f))
+#endif
+
+#ifndef FIXED_POINT
+/* 2^(q/4) for the scale factors' range, as pow(2.0, 0.25*q) gives it (the
+ * same double, for q in -480..480, where pow rounds correctly), without
+ * pow: a 68040 or 68060 has no FLOGN or FETOX of its own, so the system
+ * emulates them in software, and pns.c and is.c need this for every band
+ * they decode. Assumes IEEE 754 doubles. */
+static INLINE double faad_pow2_q4(int32_t q)
+{
+    static const double frac[4] = { 1.0, 1.1892071150027210667, 1.4142135623730950488,
+                                    1.6817928305074290861 };
+    union { double d; uint64_t u; } e;
+    e.u = (uint64_t)(1023 + (q >> 2)) << 52;    /* 2^floor(q/4) */
+    return frac[q & 3] * e.d;
+}
 #endif
 
 typedef real_t complex_t[2];

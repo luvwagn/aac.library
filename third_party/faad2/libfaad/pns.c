@@ -98,7 +98,7 @@ static INLINE void gen_rand_vector(real_t *spec, int16_t scale_factor, uint16_t 
     if (energy > 0)
     {
         real_t scale = (real_t)1.0/(real_t)sqrt(energy);
-        scale *= (real_t)pow(2.0, 0.25 * scale_factor);
+        scale *= (real_t)faad_pow2_q4(scale_factor);  /* (aac.library, 1 Jan 2027: was pow(2.0, 0.25*sf)) */
         for (i = 0; i < size; i++)
         {
             spec[i] *= scale;

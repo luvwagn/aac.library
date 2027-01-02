@@ -17,9 +17,24 @@ The interface is `include/libraries/ambaac.h` and `aac_lib.sfd`:
 milliseconds) and `AacClose`. The decoder runs on each stream's own
 48 KB stack.
 
-- `third_party/faad2`: FAAD2 2.11.2 (673a22a), unchanged, GPL-2.0-or-later.
-  Its asserts are left out (`NDEBUG`) and `ps_dec.c`'s one `fprintf` is a
-  stub: the library has no stdio.
+- `third_party/faad2`: FAAD2 2.11.2 (673a22a), GPL-2.0-or-later. Its
+  asserts are left out (`NDEBUG`) and `ps_dec.c`'s one `fprintf` is a
+  stub: the library has no stdio. Three changes make it faster on a
+  68040/68060, each giving the same samples as before (checked bit for bit
+  on the host and on a real 68060). FAAD2 itself is now a shim over FAAC's
+  libfaad3, so they have no upstream to go to:
+  - `common.h`: `lrintf` as one `FMOVE.L` where GCC targets a 68881-class
+    FPU (libnix's is integer code, and `output.c` calls it once a sample);
+  - `common.h`, `pns.c`, `is.c`: `faad_pow2_q4()`, 2^(q/4) from a table
+    and an exact power of two (the same double as `pow`), in place of
+    `pow`, whose log and exp a 68040/68060 emulates in software, called for
+    every PNS and intensity stereo band;
+  - `filtbank.c`: `ifilter_bank`'s `transf_buf` is no longer cleared
+    (`= {0}`): the IMDCT writes all of it first.
+
+  On Brian's A3000 (68060 at 100 MHz, 1 Jan 2027) 44.1 kHz stereo at
+  128 kbit/s went from 1.37 to 1.55 times real time (11-14% less time for
+  AAC-LC, 6-7% for HE-AAC).
 - `src/aac.c`, `mp4.c`, `io.c`, `io.h`, `mp4.h`, `track.h`: ambaudio's track
   reader (github.com/luvwagn/aarambaudio, 7bc24c5), MIT. Its AAR file calls
   are answered by `src/ambaac.c` (`src/port/aar/app.h`); `aac.c`'s one

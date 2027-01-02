@@ -1,6 +1,7 @@
 # ambaac.library: AAC (AAC-LC, HE-AAC v1 and v2) in MP4/M4A or ADTS
 # decoded by the 680x0 itself to 16-bit PCM, through FAAD2 2.11.2
-# (third_party/faad2, GPL-2.0-or-later, unchanged). GPL-3.0-or-later,
+# (third_party/faad2, GPL-2.0-or-later, with three speed changes: CHANGES,
+# README.md). GPL-3.0-or-later,
 # (c) 2026 Brian King; the interface (include/, aac_lib.sfd) is MIT.
 #
 #   make            build/ambaac.library (68020 and up, no FPU: FAAD2's

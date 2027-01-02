@@ -167,7 +167,10 @@ void ifilter_bank(fb_info *fb, uint8_t window_sequence, uint8_t window_shape,
                   uint8_t object_type, uint16_t frame_len)
 {
     int16_t i;
-    ALIGN real_t transf_buf[2*1024] = {0};
+    /* (aac.library, 1 Jan 2027: was "= {0}". Not cleared: the IMDCT writes all of it, one long transform or
+     * eight short ones, before it is read; clearing it cost a 2*frame_len
+     * store each channel and frame) */
+    ALIGN real_t transf_buf[2*1024];
 
     const real_t *window_long = NULL;
     const real_t *window_long_prev = NULL;

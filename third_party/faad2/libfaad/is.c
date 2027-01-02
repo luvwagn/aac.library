@@ -77,7 +77,7 @@ void is_decode(ic_stream *ics, ic_stream *icsr, real_t *l_spec, real_t *r_spec,
 
 #ifndef FIXED_POINT
                     scale_factor = min(max(scale_factor, -120), 120);
-                    scale = (real_t)pow(0.5, (0.25*scale_factor));
+                    scale = (real_t)faad_pow2_q4(-scale_factor);  /* (aac.library, 1 Jan 2027: was pow(0.5, 0.25*sf)) */
 #else
                     scale_factor = min(max(scale_factor, -60), 60);
                     exp = scale_factor >> 2; /* exp is -15..15 */
