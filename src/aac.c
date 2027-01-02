@@ -301,6 +301,10 @@ int track_decode(amb_track *t, const int16_t **pcm, uint32_t *frames)
         if (made < 0)
             return made;
         *frames = (uint32_t)made;
+        /* (aac.library, 1 Jan 2027: decode_frame may have grown t->pcm, when
+         * a stream's frames grow, as HE-AAC's do once SBR is found: the
+         * pointer taken before it was freed memory) */
+        *pcm = t->pcm;
     }
     t->out_frames += *frames;
     if (t->rate)

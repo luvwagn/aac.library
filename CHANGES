@@ -1,5 +1,16 @@
 ambaac.library (and ambaacfpu.library)
 
+Next (not yet released)
+  ambaacfpu.library decodes through libfaad3, FAAC's decoder (the one
+  FAAD2 2.12 is a shim over), built -mtune=68060 so that it uses no FScc
+  (the 68060 emulates it in software, for every sample). On a 68060 at
+  100 MHz, 44.1 kHz stereo decodes at 3.3 times real time (1.37 before),
+  HE-AAC v1 at 1.2 (0.77). HE-AAC comes at its full rate from it: the
+  core-rate switch would save libfaad3 no time. ambaac.library stays on
+  FAAD2's fixed point. A stream whose frames grow (HE-AAC once SBR is
+  found) no longer reads freed memory. FAAD2 and FAAC are now git
+  submodules, unchanged.
+
 1.0 (30.12.2026)
   First version: AAC-LC and HE-AAC (v1, v2) from MP4/M4A or ADTS, by
   FAAD2 2.11.2: ambaac.library its fixed point (68020 and up),
