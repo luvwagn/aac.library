@@ -9,7 +9,7 @@ and Ambiance times it at each start before offering AAC (src/aac68k.c).
 | Library | Build | For |
 |---|---|---|
 | `ambaac.library` | FAAD2's fixed point, `-m68020` | 68020 and up, no FPU |
-| `ambaacfpu.library` | FAAD2's floating point, `-m68040 -m68881` | a 68040 or 68060 with its FPU (or an emulator's) |
+| `ambaacfpu.library` | FAAD2's floating point, `-m68040 -mtune=68060 -m68881` | a 68040 or 68060 with its FPU (or an emulator's) |
 
 The interface is `include/libraries/ambaac.h` and `aac_lib.sfd`:
 `AacOpen` (a file by name, or the program's hook for its bytes),
@@ -32,9 +32,13 @@ milliseconds) and `AacClose`. The decoder runs on each stream's own
   - `filtbank.c`: `ifilter_bank`'s `transf_buf` is no longer cleared
     (`= {0}`): the IMDCT writes all of it first.
 
-  On Brian's A3000 (68060 at 100 MHz, 1 Jan 2027) 44.1 kHz stereo at
-  128 kbit/s went from 1.37 to 1.55 times real time (11-14% less time for
-  AAC-LC, 6-7% for HE-AAC).
+  And the FPU library is built `-mtune=68060`: GCC's `-m68040` clipped every
+  output sample with an FScc, which the 68060 does not have and emulates in
+  68060.library (45% of the decode). `-mtune=68060` is still 68040 code.
+
+  On Brian's A3000 (68060 at 100 MHz, 1 Jan 2027) the library decodes
+  30 s of 44.1 kHz stereo at 128 kbit/s in 10.8 s, 2.8 times real time
+  (21.9 s before), and HE-AAC at about 1.1 times (0.77 before).
 - `src/aac.c`, `mp4.c`, `io.c`, `io.h`, `mp4.h`, `track.h`: ambaudio's track
   reader (github.com/luvwagn/aarambaudio, 7bc24c5), MIT. Its AAR file calls
   are answered by `src/ambaac.c` (`src/port/aar/app.h`); `aac.c`'s one

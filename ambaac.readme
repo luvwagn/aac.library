@@ -11,8 +11,8 @@ Replaces:     -
 ambaac.library decodes AAC (AAC-LC, HE-AAC v1 and v2) from MP4/M4A files
 or ADTS streams to 16-bit PCM on the 680x0 itself, through FAAD2 2.11.2.
 It is made for fast 68k systems (an emulator's JIT, a PiStorm); a 68060
-at 50 MHz does not keep up with 44.1 kHz stereo, and one at 100 MHz
-decodes it at about 1.5 times real time.
+at 100 MHz decodes 44.1 kHz stereo at about 2.8 times real time, and
+HE-AAC at about 1.1.
 
   Libs/ambaac.library     FAAD2's fixed point: 68020 and up, no FPU
   Libs/ambaacfpu.library  its floating point: a 68040 or 68060's FPU

@@ -42,7 +42,10 @@ ifeq ($(VARIANT),fpu)
 LIBNAME = ambaacfpu.library
 LIBID   = $(LIBNAME) $(LIBDATE), 68040/68060 with an FPU
 OBJ     = build/fpu
-CPU     = -m68040 -m68881
+# (-mtune=68060: still 68040 code, but no FScc, which the 68060 does not
+# have and emulates in 68060.library: GCC's -m68040 clipped every output
+# sample with one, 45% of the decode on a 68060 at 100 MHz)
+CPU     = -m68040 -mtune=68060 -m68881
 NUM     =
 else
 LIBNAME = ambaac.library
@@ -51,7 +54,7 @@ OBJ     = build/68k
 CPU     = -m68020
 NUM     = -DFIXED_POINT
 endif
-AS      = m68k-amigaos-as $(filter-out -m68881,$(CPU))
+AS      = m68k-amigaos-as $(filter-out -m68881 -mtune=%,$(CPU))
 LIB     = build/$(LIBNAME)
 LIBCC   = $(CC) -O2 $(CPU) -noixemul -nostartfiles -fomit-frame-pointer -fno-strict-aliasing
 
