@@ -1,0 +1,8 @@
+libfaad3, the AAC decoder of FAAC (https://github.com/FreewareAdvancedAudio/faac),
+at commit d5dba2596e24c61591d03611ea7918bfe427d782 (1 Jan 2027): only the files
+ambaacfpu.library needs (libfaad/, common/, include/faad3.h and faam.h).
+LGPL-2.1-or-later: COPYING. Changed for aac.library (marked in the files):
+bits_skip's 32-bit fast path (faad_internal.h, bits.c), exp2q_lut for PNS
+and intensity stereo (huffman.c, dequant.c, stereo.c, faad_internal.h,
+faad_symbols.h) and faad_decoder_set_core_rate (decoder.c, faad_internal.h,
+include/faad3.h).

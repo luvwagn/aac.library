@@ -1,6 +1,10 @@
 ambaac.library (and ambaacfpu.library)
 
 Next (not yet released)
+  ambaacfpu.library decodes through libfaad3, FAAC's decoder (the one
+  FAAD2 2.12 is a shim over), about 20% faster than FAAD2 on a 68060 for
+  AAC-LC. ambaac.library stays on FAAD2's fixed point. A stream whose
+  frames grow (HE-AAC once SBR is found) no longer reads freed memory.
   Much faster on a 68060, with the same samples. ambaacfpu.library no
   longer uses FScc (built -mtune=68060), which the 68060 emulates in
   software: it did so for every sample. And on a 68040/68060: lrintf as

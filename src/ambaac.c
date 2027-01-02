@@ -443,6 +443,10 @@ VOID AacClose(APTR dec)
 extern struct Library *MathIeeeDoubTransBase;
 #define MATH_BASE MathIeeeDoubTransBase
 #define MATH_NAME "mathieeedoubtrans.library"
+/* (libfaad3's float maths, powf, logf, sinf: mathieeesingtrans.library) */
+extern struct Library *MathIeeeSingTransBase;
+#define MATH_BASE2 MathIeeeSingTransBase
+#define MATH_NAME2 "mathieeesingtrans.library"
 #else
 extern struct Library *MathIeeeDoubBasBase;
 #define MATH_BASE MathIeeeDoubBasBase
@@ -461,11 +465,25 @@ int __UserLibInit(struct Library *lib)
         DOSBase = NULL;
         return 1;
     }
+#ifdef MATH_BASE2
+    if (!(MATH_BASE2 = OpenLibrary((CONST_STRPTR)MATH_NAME2, 37))) {
+        CloseLibrary(MATH_BASE);
+        MATH_BASE = NULL;
+        CloseLibrary((struct Library *)DOSBase);
+        DOSBase = NULL;
+        return 1;
+    }
+#endif
     return 0;
 }
 
 void __UserLibCleanup(void)
 {
+#ifdef MATH_BASE2
+    if (MATH_BASE2)
+        CloseLibrary(MATH_BASE2);
+    MATH_BASE2 = NULL;
+#endif
     if (MATH_BASE)
         CloseLibrary(MATH_BASE);
     MATH_BASE = NULL;

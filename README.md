@@ -9,7 +9,7 @@ and Ambiance times it at each start before offering AAC (src/aac68k.c).
 | Library | Build | For |
 |---|---|---|
 | `ambaac.library` | FAAD2's fixed point, `-m68020` | 68020 and up, no FPU |
-| `ambaacfpu.library` | FAAD2's floating point, `-m68040 -mtune=68060 -m68881` | a 68040 or 68060 with its FPU (or an emulator's) |
+| `ambaacfpu.library` | libfaad3 (FAAC's decoder, floating point), `-m68040 -mtune=68060 -m68881` | a 68040 or 68060 with its FPU (or an emulator's) |
 
 The interface is `include/libraries/ambaac.h` and `aac_lib.sfd`:
 `AacOpen` (a file by name, or the program's hook for its bytes),
@@ -17,7 +17,32 @@ The interface is `include/libraries/ambaac.h` and `aac_lib.sfd`:
 milliseconds) and `AacClose`. The decoder runs on each stream's own
 48 KB stack.
 
-- `third_party/faad2`: FAAD2 2.11.2 (673a22a), GPL-2.0-or-later. Its
+- `third_party/faad3`: libfaad3, the decoder in FAAC
+  (github.com/FreewareAdvancedAudio/faac, d5dba25, 1 Jan 2027), LGPL-2.1-or-later
+  (`COPYING`), for `ambaacfpu.library`: AAC-LC, HE-AAC v1 and v2 (its USAC
+  and DAB are left out). FAAD2 2.12 is itself now a shim over it. Only the
+  files the decoder needs are here. Three changes, marked in the files:
+  - `faad_internal.h`, `bits.c`: `bits_skip`, once per Huffman codeword,
+    has a 32-bit fast path (its 64-bit arithmetic is slow on any 32-bit
+    CPU);
+  - `huffman.c`, `dequant.c`, `stereo.c`: PNS and intensity stereo read
+    2^(q/4) from the scalefactor table instead of calling `powf` per band;
+  - `decoder.c`, `include/faad3.h`: `faad_decoder_set_core_rate()`, HE-AAC
+    at the core rate, as FAAD2's `dontUpSampleImplicitSBR` (it halves the
+    output; it saves no time, as libfaad3 still runs the whole SBR).
+
+  `src/faad3_neaac.c` gives `aac.c` the part of FAAD2's `NeAACDec*`
+  interface it uses, over libfaad3: the first frame gives no samples and
+  more than two channels are downmixed, as FAAD2 did, so positions and
+  seeks are unchanged. Only the 5.1 downmix's levels differ (libfaad3
+  scales it so it cannot clip).
+
+  On Brian's A3000 (68060 at 100 MHz) libfaad3 decodes 30 s of 44.1 kHz
+  stereo in 9.0 s against the tuned FAAD2's 11.5, HE-AAC v1 in 25.5 s
+  against 27.4 (v2: 28.8 against 27.4). 240 damaged files (cut, hit,
+  overwritten) decoded under AddressSanitizer and UBSan without a fault.
+- `third_party/faad2`: FAAD2 2.11.2 (673a22a), GPL-2.0-or-later, for
+  `ambaac.library` (its fixed point). Its
   asserts are left out (`NDEBUG`) and `ps_dec.c`'s one `fprintf` is a
   stub: the library has no stdio. Three changes make it faster on a
   68040/68060, each giving the same samples as before (checked bit for bit
@@ -50,9 +75,10 @@ submodule in `extras/aac68k`.
 
 `make` builds both; `make lha` makes `build/ambaac.lha` (both libraries,
 the interface, `ambaac.readme`, LICENSE and FAAD2's COPYING); `make test` decodes the fixtures (`tests/fixtures`,
-synthetic tones and noise from `tools/mkfixtures.sh`) on the host, the
-floating point bit for bit as the `faad` program decodes MP4 and the fixed
-point within 2 steps (about 77-80 dB), and through `ambaac.library` on a
+synthetic tones and noise from `tools/mkfixtures.sh`) on the host, libfaad3
+within 1 step of the `faad` program's MP4 decode (about 106 dB; the 5.1
+file's downmix is libfaad3's own) and FAAD2's fixed point within 2 steps
+(about 77-80 dB), and through `ambaac.library` on a
 68020 under vamos, which must give the same samples as the host's fixed-
 point build (by name, through a hook, mono, after a seek). vamos has no
 working FPU, so `ambaacfpu.library` is tested on real hardware or in an

@@ -1,5 +1,5 @@
-Short:        AAC audio decoder library (FAAD2)
-Author:       Brian King; FAAD2 by M. Bakker, Nero AG et al.
+Short:        AAC decoder library (FAAD2, libfaad3)
+Author:       Brian King; FAAD2 authors; N. Schimmelmann (libfaad3)
 Uploader:     Brian King
 Type:         util/libs
 Version:      1.0
@@ -9,13 +9,14 @@ Requires:     68020+ (ambaacfpu.library: 68040 or 68060 with its FPU)
 Replaces:     -
 
 ambaac.library decodes AAC (AAC-LC, HE-AAC v1 and v2) from MP4/M4A files
-or ADTS streams to 16-bit PCM on the 680x0 itself, through FAAD2 2.11.2.
+or ADTS streams to 16-bit PCM on the 680x0 itself, through FAAD2 2.11.2
+(ambaac.library) and libfaad3, FAAC's decoder (ambaacfpu.library).
 It is made for fast 68k systems (an emulator's JIT, a PiStorm); a 68060
-at 100 MHz decodes 44.1 kHz stereo at about 2.8 times real time, and
+at 100 MHz decodes 44.1 kHz stereo at about 3.3 times real time, and
 HE-AAC at about 1.1.
 
   Libs/ambaac.library     FAAD2's fixed point: 68020 and up, no FPU
-  Libs/ambaacfpu.library  its floating point: a 68040 or 68060's FPU
+  Libs/ambaacfpu.library  libfaad3, floating point: a 68040 or 68060's FPU
   Include/                the interface (libraries/ambaac.h, proto,
                           inline, clib) and aac_lib.sfd
 
@@ -25,5 +26,6 @@ with AacSeek (milliseconds) and ends with AacClose. Ambiance uses it.
 
 ambaac.library is (c) 2026 Brian King, GPL-3.0-or-later (LICENSE); FAAD2
 inside is (c) M. Bakker, Nero AG and the FAAD2 authors, GPL-2.0-or-later
-(COPYING-FAAD2). The interface (Include/, aac_lib.sfd) is MIT. The source:
-https://github.com/luvwagn/aac.library
+(COPYING-FAAD2); libfaad3 inside is (c) Nils Schimmelmann and the FAAC
+authors, LGPL-2.1-or-later (COPYING-libfaad3). The interface (Include/,
+aac_lib.sfd) is MIT. The source: https://github.com/luvwagn/aac.library

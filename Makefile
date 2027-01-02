@@ -1,7 +1,8 @@
 # ambaac.library: AAC (AAC-LC, HE-AAC v1 and v2) in MP4/M4A or ADTS
-# decoded by the 680x0 itself to 16-bit PCM, through FAAD2 2.11.2
-# (third_party/faad2, GPL-2.0-or-later, with three speed changes: CHANGES,
-# README.md). GPL-3.0-or-later,
+# decoded by the 680x0 itself to 16-bit PCM: ambaac.library through FAAD2
+# 2.11.2's fixed point (third_party/faad2, GPL-2.0-or-later, with speed
+# changes: CHANGES, README.md), ambaacfpu.library through libfaad3, FAAC's
+# decoder (third_party/faad3, LGPL-2.1-or-later). GPL-3.0-or-later,
 # (c) 2026 Brian King; the interface (include/, aac_lib.sfd) is MIT.
 #
 #   make            build/ambaac.library (68020 and up, no FPU: FAAD2's
@@ -30,17 +31,28 @@ HOSTCC ?= cc
 PYTHON ?= python3
 FAAD    = third_party/faad2
 FAAD_SRC = $(sort $(wildcard $(FAAD)/libfaad/*.c))
-SRC     = src/ambaac.c src/aac.c src/mp4.c src/io.c $(FAAD_SRC)
-HDR     = $(wildcard src/*.h src/port/*.h src/port/aar/*.h include/*/*.h $(FAAD)/libfaad/*.h $(FAAD)/libfaad/codebook/*.h $(FAAD)/include/*.h)
-LIBDATE = 1.0 (30.12.2026) FAAD2 2.11.2
+# ambaacfpu.library decodes through libfaad3 (FAAC's decoder, LGPL-2.1,
+# third_party/faad3: AAC-LC, HE-AAC v1/v2; no USAC, DAB) behind
+# src/faad3_neaac.c, FAAD2's interface for aac.c; ambaac.library keeps
+# FAAD2's fixed point (libfaad3 has none)
+FAAD3   = third_party/faad3
+FAAD3_SRC = $(addprefix $(FAAD3)/libfaad/,decoder.c bits.c asc.c huffman.c syntax.c dequant.c \
+	stereo.c tns.c imdct.c coupling.c sbr.c ps.c sbr_dec_tables.c) \
+	$(addprefix $(FAAD3)/common/,fft.c sfb_tables.c sbr_tables.c)
+FAAD3_DEFS = -std=gnu11 -DCOMMON_PREFIX=faad_ -DFAAD_DISABLE_USAC -DFAAD_DISABLE_UNIDRC -DFAAD_DISABLE_DAB
+FAAD3_INC = -I$(FAAD3) -I$(FAAD3)/include -I$(FAAD3)/common -I$(FAAD3)/libfaad
+SRC3    = src/ambaac.c src/aac.c src/mp4.c src/io.c src/faad3_neaac.c $(FAAD3_SRC)
+HDR     = $(wildcard src/*.h src/port/*.h src/port/aar/*.h include/*/*.h $(FAAD)/libfaad/*.h $(FAAD)/libfaad/codebook/*.h $(FAAD)/include/*.h \
+	$(FAAD3)/libfaad/*.h $(FAAD3)/common/*.h $(FAAD3)/include/*.h)
+LIBDATE = 1.0 (30.12.2026)
 # FAAD2's own build defines these (its CMakeLists.txt)
 FAAD_DEFS = -DHAVE_INTTYPES_H=1 -DHAVE_MEMCPY=1 -DHAVE_STRING_H=1 -DHAVE_STRINGS_H=1 \
 	-DHAVE_SYS_TYPES_H=1 -DHAVE_LRINTF=1 -DAPPLY_DRC '-DPACKAGE_VERSION="2.11.2"'
-FLAGS   = $(FAAD_DEFS) -Isrc -Isrc/port -Iinclude -I$(FAAD)/include -I$(FAAD)/libfaad
-
 ifeq ($(VARIANT),fpu)
+SRC     = $(SRC3)
+FLAGS   = $(FAAD3_DEFS) -Isrc -Isrc/port -Iinclude -I$(FAAD)/include $(FAAD3_INC)
 LIBNAME = ambaacfpu.library
-LIBID   = $(LIBNAME) $(LIBDATE), 68040/68060 with an FPU
+LIBID   = $(LIBNAME) $(LIBDATE) libfaad3 (FAAC 3.2), 68040/68060 with an FPU
 OBJ     = build/fpu
 # (-mtune=68060: still 68040 code, but no FScc, which the 68060 does not
 # have and emulates in 68060.library: GCC's -m68040 clipped every output
@@ -48,8 +60,10 @@ OBJ     = build/fpu
 CPU     = -m68040 -mtune=68060 -m68881
 NUM     =
 else
+SRC     = src/ambaac.c src/aac.c src/mp4.c src/io.c $(FAAD_SRC)
+FLAGS   = $(FAAD_DEFS) -Isrc -Isrc/port -Iinclude -I$(FAAD)/include -I$(FAAD)/libfaad
 LIBNAME = ambaac.library
-LIBID   = $(LIBNAME) $(LIBDATE), 68020+
+LIBID   = $(LIBNAME) $(LIBDATE) FAAD2 2.11.2, 68020+
 OBJ     = build/68k
 CPU     = -m68020
 NUM     = -DFIXED_POINT
@@ -99,10 +113,11 @@ $(LIB): $(OBJ)/libinit.o $(patsubst %.c,$(OBJ)/%.o,$(SRC)) $(OBJ)/stack.o
 # ---- the tests
 FIX     = $(sort $(wildcard tests/fixtures/*.m4a tests/fixtures/*.aac))
 HOSTSRC = tests/aac_test.c $(SRC)
-build/host/aac_test: $(HOSTSRC) $(HDR)
+# the floating-point library's decoder (libfaad3) on this computer
+build/host/aac_test: tests/aac_test.c $(SRC3) $(HDR)
 	@mkdir -p build/host
 	@echo "  CC    $@"
-	@$(HOSTCC) -O2 -w $(FLAGS) -Itests/host -o $@ $(HOSTSRC) -lm
+	@$(HOSTCC) -O2 -w $(FAAD3_DEFS) -Isrc -Isrc/port -Iinclude -I$(FAAD)/include $(FAAD3_INC) -Itests/host -o $@ tests/aac_test.c $(SRC3) -lm
 build/hostfix/aac_test: $(HOSTSRC) $(HDR)
 	@mkdir -p build/hostfix
 	@echo "  CC    $@"
@@ -124,12 +139,13 @@ test: build/host/aac_test build/hostfix/aac_test $(OBJ)/aac_test $(LIB) $(FIX)
 		faad -q -d -o ../../build/cmp/$$f.wav $$f > /dev/null 2>&1; \
 		../../build/host/aac_test -w ../../build/cmp/$$f.flt $$f > /dev/null; \
 		../../build/hostfix/aac_test -w ../../build/cmp/$$f.fix $$f > /dev/null; \
-		$(PYTHON) ../../tools/cmpraw.py ../../build/cmp/$$f.flt ../../build/cmp/$$f.wav 0 > /dev/null \
-		|| { echo "$$f: the floating-point build differs from faad"; exit 1; }; \
+		if [ $$f != mc51.m4a ]; then $(PYTHON) ../../tools/cmpraw.py ../../build/cmp/$$f.flt ../../build/cmp/$$f.wav 1 100 > /dev/null \
+		|| { echo "$$f: libfaad3 is further from faad: \
+		$$($(PYTHON) ../../tools/cmpraw.py ../../build/cmp/$$f.flt ../../build/cmp/$$f.wav 1 100)"; exit 1; }; fi; \
 		$(PYTHON) ../../tools/cmpraw.py ../../build/cmp/$$f.fix ../../build/cmp/$$f.wav 2 75 > /dev/null \
 		|| { echo "$$f: the fixed-point build is further off: \
 		$$($(PYTHON) ../../tools/cmpraw.py ../../build/cmp/$$f.fix ../../build/cmp/$$f.wav 2 75)"; exit 1; }; done
-	@echo "  CHECK AAC in MP4 (host): floating point as faad, bit for bit; fixed point within 2 steps"
+	@echo "  CHECK AAC in MP4 (host): libfaad3 within 1 step of faad (100 dB; 5.1's downmix is libfaad3's own), FAAD2's fixed point within 2"
 	@cd tests/fixtures && ../../build/hostfix/aac_test $(notdir $(FIX)) > ../../build/hostfix/crc.txt \
 		&& ../../build/hostfix/aac_test -m -k -s 2000 lc44s.m4a lc48s.aac mc51.m4a >> ../../build/hostfix/crc.txt
 	@cp $(FIX) $(OBJ)/prog/
@@ -159,6 +175,7 @@ build/ambaac.lha: $(LIB) build/ambaacfpu.library include/libraries/ambaac.h incl
 	@cp aac_lib.sfd $(LHA_DIR)/Include/
 	@cp ambaac.readme CHANGES LICENSE $(LHA_DIR)/
 	@cp $(FAAD)/COPYING $(LHA_DIR)/COPYING-FAAD2
+	@cp $(FAAD3)/COPYING $(LHA_DIR)/COPYING-libfaad3
 	@cd build/lha && lha aqo5 ../ambaac.lha ambaac
 
 # ---- Aminet's readme checked as the upload will check it (the release
